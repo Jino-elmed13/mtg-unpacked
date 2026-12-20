@@ -1,0 +1,82 @@
+import { useState, type CSSProperties, type PointerEvent } from 'react'
+import { displayName, imageUrl, type ImageSize } from '../../core/images'
+import type { Card, Finish } from '../../core/types'
+
+interface Props {
+  card: Card
+  finish?: Finish
+  lang: 'ja' | 'en'
+  size?: ImageSize
+  back?: boolean
+  /** 未所持表示（グレーアウト） */
+  dim?: boolean
+  lazy?: boolean
+  className?: string
+  style?: CSSProperties
+  onClick?: () => void
+}
+
+const RARITY_LABEL = { common: 'C', uncommon: 'U', rare: 'R', mythic: 'M' } as const
+
+/** カード1枚。画像が読めないときはカード名の枠を代わりに表示する */
+export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy, className, style, onClick }: Props) {
+  const src = imageUrl(card, { lang, size, back })
+  const [status, setStatus] = useState<{ src: string; state: 'loading' | 'loaded' | 'failed' }>({ src, state: 'loading' })
+  const state = status.src === src ? status.state : 'loading'
+
+  // 触った位置に合わせてフォイルの光り方を動かす
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (finish === 'nonfoil') return
+    const r = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`)
+    e.currentTarget.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`)
+  }
+
+  return (
+    <div
+      className={`card finish-${finish} rarity-${card.rarity} ${dim ? 'dim' : ''} ${className ?? ''}`}
+      style={style}
+      onClick={onClick}
+      onPointerMove={onPointerMove}
+      role={onClick ? 'button' : undefined}
+      aria-label={displayName(card, lang)}
+    >
+      {/* 画像の読み込み中・失敗時はカード名の枠が見える */}
+      {state !== 'loaded' && (
+        <div className="card-fallback">
+          <span className="card-fallback-rarity">{RARITY_LABEL[card.rarity]}</span>
+          <span className="card-fallback-name">{displayName(card, lang)}</span>
+          <span className="card-fallback-cn">
+            {card.set.toUpperCase()} #{card.cn}
+          </span>
+        </div>
+      )}
+      {state !== 'failed' && (
+        <img
+          key={src}
+          src={src}
+          alt={displayName(card, lang)}
+          className={state === 'loaded' ? 'loaded' : ''}
+          loading={lazy ? 'lazy' : 'eager'}
+          decoding="async"
+          draggable={false}
+          onLoad={() => setStatus({ src, state: 'loaded' })}
+          onError={() => setStatus({ src, state: 'failed' })}
+        />
+      )}
+      {finish !== 'nonfoil' && <div className="foil-layer" aria-hidden />}
+    </div>
+  )
+}
+
+/** 自作のカード裏面（公式の裏面画像は使わない） */
+export function CardBack({ glow, className, style }: { glow?: string; className?: string; style?: CSSProperties }) {
+  return (
+    <div className={`card card-back ${glow ? `glow-${glow}` : ''} ${className ?? ''}`} style={style}>
+      <div className="card-back-inner">
+        <div className="card-back-crystal" />
+        <span className="card-back-title">UNPACKED</span>
+      </div>
+    </div>
+  )
+}
