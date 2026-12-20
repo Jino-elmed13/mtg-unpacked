@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { collection, useCollection } from '../../core/collection'
+import { collectionValue, formatUsd, spentOn } from '../../core/prices'
 import { settings, useSettings } from '../../core/settings'
+import { requestTiltPermission, tiltSupported } from '../../core/tilt'
 import { SETS } from '../../sets/registry'
 import { PackArt } from '../components/PackArt'
 import { navigate } from '../nav'
@@ -7,6 +10,18 @@ import { navigate } from '../nav'
 export function Home() {
   const data = useCollection()
   const prefs = useSettings()
+  const [tiltMessage, setTiltMessage] = useState('')
+
+  const toggleTilt = async (on: boolean) => {
+    if (!on) {
+      settings.update({ tilt: false })
+      return
+    }
+    // iOS ではタップの中で許可を求める必要がある
+    const ok = await requestTiltPermission()
+    settings.update({ tilt: ok })
+    setTiltMessage(ok ? '' : '傾きセンサーを使えませんでした（許可されていないか、未対応の端末です）')
+  }
 
   return (
     <main className="screen home">
@@ -19,6 +34,7 @@ export function Home() {
 
       {SETS.map((set) => {
         const ownedCards = set.cards.filter((c) => collection.hasCard(c.id, data)).length
+        const diff = collectionValue(set.cards, data.owned) - spentOn(set, data.packsOpened)
         return set.packs.map((pack) => {
           const opened = data.packsOpened[pack.id] ?? 0
           return (
@@ -44,12 +60,26 @@ export function Home() {
                     </dd>
                   </div>
                 </dl>
+                {opened > 0 && (
+                  <p className="home-pl">
+                    通算収支
+                    <strong className={diff >= 0 ? 'pl-win' : 'pl-lose'}>{formatUsd(diff, { sign: true })}</strong>
+                  </p>
+                )}
                 <button className="btn btn-primary" onClick={() => navigate(`/open/${set.code}/${pack.id}`)}>
                   パックを開ける
                 </button>
-                <button className="btn" onClick={() => navigate(`/collection/${set.code}`)}>
-                  図鑑を見る
+                <button className="btn btn-box" onClick={() => navigate(`/box/${set.code}/${pack.id}`)}>
+                  ボックスで開ける（{pack.boxSize} パック）
                 </button>
+                <div className="btn-row">
+                  <button className="btn" onClick={() => navigate(`/collection/${set.code}`)}>
+                    図鑑
+                  </button>
+                  <button className="btn" onClick={() => navigate(`/records/${set.code}`)}>
+                    記録・実績
+                  </button>
+                </div>
               </div>
             </section>
           )
@@ -70,7 +100,24 @@ export function Home() {
           </span>
         </label>
         <label className="toggle-row">
-          <span>当たりで振動する</span>
+          <span>効果音</span>
+          <input type="checkbox" checked={prefs.sound} onChange={(e) => settings.update({ sound: e.target.checked })} />
+        </label>
+        {tiltSupported() && (
+          <label className="toggle-row">
+            <span>
+              傾けてフォイルを光らせる
+              <small className="muted"> ジャイロ</small>
+            </span>
+            <input type="checkbox" checked={prefs.tilt} onChange={(e) => void toggleTilt(e.target.checked)} />
+          </label>
+        )}
+        {tiltMessage && <p className="muted small">{tiltMessage}</p>}
+        <label className="toggle-row">
+          <span>
+            当たりで振動する
+            <small className="muted"> Android のみ</small>
+          </span>
           <input
             type="checkbox"
             checked={prefs.vibrate}
@@ -86,7 +133,8 @@ export function Home() {
         </p>
         <p>
           カード情報と画像: <a href="https://scryfall.com">Scryfall</a>。パック画像とカード裏面は Wizards of the Coast
-          の公式画像です。封入率は公式記事の値をもとにした近似です。
+          の公式画像です。封入率は公式記事の値をもとにした近似です。価格は Scryfall の参考価格（USD）で、データ作成時点のものです。iPhone
+          はマナーモード中だと効果音が鳴りません。
         </p>
       </footer>
     </main>

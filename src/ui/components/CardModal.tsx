@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { displayName, scryfallUrl } from '../../core/images'
+import { formatUsd } from '../../core/prices'
 import type { Card, Finish } from '../../core/types'
 import { CardView } from './CardView'
 
@@ -27,6 +28,13 @@ export function CardModal({
           <p className="muted">
             {card.set.toUpperCase()} #{card.cn} ・ {card.typeLine}
           </p>
+          {!!(card.usd?.n || card.usd?.f) && (
+            <p className="modal-price">
+              参考価格
+              {card.usd.n ? <span> 通常 {formatUsd(card.usd.n)}</span> : null}
+              {card.usd.f ? <span> {card.finishes.includes('surge') ? 'サージ' : 'フォイル'} {formatUsd(card.usd.f)}</span> : null}
+            </p>
+          )}
           {children}
           <div className="modal-actions">
             {card.dfc && (

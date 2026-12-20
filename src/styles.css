@@ -509,7 +509,7 @@ h3 {
   mix-blend-mode: color-dodge;
   opacity: 0.45;
   background:
-    radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, 0.55), transparent 45%),
+    radial-gradient(circle at var(--mx, var(--tilt-x, 50%)) var(--my, var(--tilt-y, 30%)), rgba(255, 255, 255, 0.55), transparent 45%),
     linear-gradient(
       115deg,
       transparent 20%,
@@ -551,7 +551,7 @@ h3 {
     hsl(290 85% 66%) 17.5%,
     hsl(360 85% 62%) 21%
   );
-  filter: hue-rotate(var(--hue, 0deg));
+  filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
   animation: surge-sweep 7s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -565,7 +565,7 @@ h3 {
   background:
     linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 48%, rgba(255, 255, 255, 0.85) 52%, transparent 65%)
       -150% 0 / 250% 100% no-repeat,
-    radial-gradient(circle at var(--mx, 30%) var(--my, 20%), rgba(255, 255, 255, 0.5), transparent 50%);
+    radial-gradient(circle at var(--mx, var(--tilt-x, 30%)) var(--my, var(--tilt-y, 20%)), rgba(255, 255, 255, 0.5), transparent 50%);
   animation: surge-light 3.2s ease-in-out infinite;
 }
 
@@ -641,16 +641,20 @@ h3 {
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+  transition: transform var(--flip-ms, 0.55s) cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
 .reveal-card.is-flipped .flip {
   transform: rotateY(180deg);
 }
 
-.tier-mythic.is-flipped .flip,
+/* 大当たりはスローモーション: ゆっくり回り始めて、最後に一気に表を向く */
 .tier-jackpot.is-flipped .flip {
-  transition-duration: 0.9s;
+  transition-timing-function: cubic-bezier(0.7, 0, 0.2, 1.25);
+}
+
+.reveal-card.is-instant .flip {
+  transition: none;
 }
 
 .flip-back,
@@ -1131,5 +1135,743 @@ h3 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================================
+ * 開封の演出（予兆・溜め・絞り・価格・画面効果）
+ * ========================================================= */
+
+/* ---------- 画面全体の効果 ---------- */
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 90;
+}
+
+.fx-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 89;
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: fx-flash ease-out forwards;
+}
+
+.fx-shake-1 {
+  animation: fx-shake 0.35s linear;
+  --shake: 4px;
+}
+.fx-shake-2 {
+  animation: fx-shake 0.5s linear;
+  --shake: 8px;
+}
+.fx-shake-3 {
+  animation: fx-shake 0.65s linear;
+  --shake: 14px;
+}
+
+/* ---------- めくり前の予兆（裏面の光） ---------- */
+.reveal-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4.6% / 3.3%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.reveal-card.omen-gold::before {
+  opacity: 1;
+  animation: glow-rare 1.6s ease-in-out infinite;
+}
+.reveal-card.omen-orange::before {
+  opacity: 1;
+  animation: glow-mythic 1.1s ease-in-out infinite;
+}
+.reveal-card.omen-rainbow::before {
+  opacity: 1;
+  animation: glow-jackpot 0.9s linear infinite;
+}
+
+/* 予兆があるカードは、下からちらちらと光の粒が漏れる */
+.reveal-card.omen-gold .flip-back::after,
+.reveal-card.omen-orange .flip-back::after,
+.reveal-card.omen-rainbow .flip-back::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 30%, var(--omen-c, #f5c851) 50%, transparent 70%) -200% 0 / 300% 100% no-repeat;
+  opacity: 0.35;
+  animation: omen-sheen 2.4s ease-in-out infinite;
+}
+.reveal-card.omen-orange {
+  --omen-c: #ff8a3d;
+}
+.reveal-card.omen-rainbow {
+  --omen-c: #ff5dd2;
+}
+.reveal-card.omen-rainbow .flip-back::after {
+  background: linear-gradient(115deg, transparent 25%, #ff5dd2 40%, #6fd3ff 50%, #f5c851 60%, transparent 75%) -200% 0 /
+    300% 100% no-repeat;
+  opacity: 0.45;
+  animation-duration: 1.6s;
+}
+
+/* ---------- 長押しの溜め ---------- */
+.charge-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.mode-charging .charge-wrap {
+  animation: charge-shake 0.09s linear infinite;
+  scale: calc(1 + var(--charge) * 0.05);
+}
+
+.mode-charging::after {
+  content: '';
+  position: absolute;
+  inset: calc(-6px - var(--charge) * 26px);
+  border-radius: 10%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(200, 230, 255, calc(0.25 + var(--charge) * 0.7)) 60%, transparent);
+  filter: blur(10px);
+  z-index: -1;
+  animation: aura-pulse 0.3s ease-in-out infinite alternate;
+}
+
+.charge-hint {
+  color: var(--text);
+  font-weight: 700;
+  animation: pulse 0.5s ease-in-out infinite;
+}
+
+/* ---------- 絞り ---------- */
+.peek {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.peek > .card,
+.peek-cover {
+  position: absolute !important;
+  inset: 0;
+}
+
+.peek-cover {
+  transition: clip-path 0.18s ease-out;
+  filter: drop-shadow(0 -6px 8px rgba(0, 0, 0, 0.55));
+}
+
+.peek.is-held .peek-cover {
+  transition: none;
+}
+
+/* めくれている縁の光 */
+.peek-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  margin-top: -7px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.85) 50%, transparent);
+  filter: blur(2px);
+  mix-blend-mode: screen;
+}
+
+.peek.is-held .peek-edge {
+  transition: none;
+}
+
+/* ---------- スローモーション（大当たり） ---------- */
+.reveal.is-slowmo::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, transparent 20%, rgba(0, 0, 0, 0.85) 75%);
+  animation: fade 0.4s ease-out;
+}
+
+.reveal.is-slowmo .reveal-stage {
+  z-index: 6;
+}
+
+.rays {
+  position: absolute;
+  inset: -60%;
+  z-index: -2;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.16) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 65%);
+  mask-image: radial-gradient(circle, #000 20%, transparent 65%);
+  animation:
+    spin 14s linear infinite,
+    fade 0.6s ease-out;
+}
+
+/* ---------- スタンプ（NEW! / SURPRISE!） ---------- */
+.stamp-new,
+.stamp-surprise {
+  position: absolute;
+  pointer-events: none;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  border-radius: 10px;
+  padding: 4px 12px;
+  z-index: 5;
+}
+
+.stamp-new {
+  top: -12px;
+  right: -14px;
+  font-size: 1.3rem;
+  color: #002a14;
+  background: #4cf0a0;
+  box-shadow: 0 0 18px rgba(76, 240, 160, 0.7);
+  rotate: 12deg;
+  animation: stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.25s both;
+}
+
+.stamp-surprise {
+  top: 40%;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 1.8rem;
+  color: #fff;
+  background: linear-gradient(90deg, #ff5dd2, #b48cff);
+  box-shadow: 0 0 24px rgba(255, 93, 210, 0.8);
+  rotate: -8deg;
+  animation:
+    stamp 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both,
+    fade-out 0.5s ease-in 1.6s forwards;
+}
+
+.badge-surprise {
+  background: linear-gradient(90deg, #ff5dd2, #b48cff);
+  color: #fff;
+  border: none;
+}
+
+/* ---------- 価格 ---------- */
+.reveal-price {
+  margin-top: 6px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.reveal-price.is-good {
+  color: var(--text);
+}
+.reveal-price.is-pricey {
+  color: var(--gold);
+  font-size: 1.9rem;
+  text-shadow: 0 0 18px rgba(245, 200, 81, 0.6);
+}
+.reveal-price.is-huge {
+  font-size: 2.4rem;
+  background: linear-gradient(90deg, #ffe08a, #f5c851, #fff6cf, #f5c851);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgba(245, 200, 81, 0.7));
+  animation: sheen 1.6s linear infinite;
+}
+
+.pack-hud {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  width: var(--card-w);
+  margin: 0 auto 10px;
+}
+
+.hud-count {
+  grid-row: span 2;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.hud-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-amount {
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.hud-broke {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--gold);
+  color: #2a1d00;
+  display: inline-block;
+  animation: stamp 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.hud-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.hud-bar > div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.pack-hud.is-broke .hud-bar > div {
+  background: linear-gradient(90deg, #f5c851, #ffe08a, #f5c851);
+  box-shadow: 0 0 10px rgba(245, 200, 81, 0.8);
+}
+
+/* ---------- 結果画面 ---------- */
+.profit {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  text-align: center;
+  transition:
+    background 0.4s,
+    border-color 0.4s;
+}
+
+.profit-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.profit-value {
+  font-size: 2.4rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.profit-diff {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.profit-verdict {
+  margin-left: 8px;
+  font-weight: 900;
+  animation: stamp 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+  display: inline-block;
+}
+
+.profit.is-win {
+  background: linear-gradient(160deg, rgba(76, 240, 160, 0.16), rgba(245, 200, 81, 0.12));
+  border-color: rgba(76, 240, 160, 0.5);
+}
+.profit.is-win .profit-value {
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(245, 200, 81, 0.45);
+}
+.profit.is-win strong,
+.profit.is-win .profit-verdict {
+  color: #4cf0a0;
+}
+.profit.is-lose {
+  border-color: rgba(255, 93, 108, 0.35);
+}
+.profit.is-lose strong,
+.profit.is-lose .profit-verdict {
+  color: var(--danger);
+}
+
+.completion.gain .bar {
+  position: relative;
+}
+.completion.gain .bar > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.completion.gain .bar-after {
+  background: linear-gradient(90deg, #4cf0a0, var(--accent));
+  transition: width 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.completion.gain .bar-before {
+  z-index: 1;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.gain-delta {
+  color: #4cf0a0;
+  font-size: 0.85em;
+  animation: fade-up 0.4s ease-out 1.2s both;
+}
+
+.summary-grid .grid-item {
+  animation: deal-in 0.35s ease-out both;
+}
+
+.grid-item figcaption {
+  font-variant-numeric: tabular-nums;
+}
+
+.price-hi {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.rank {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 0.8rem;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  z-index: 2;
+}
+.rank-1 {
+  background: linear-gradient(135deg, #ffe08a, #e0a82e);
+  color: #2a1d00;
+  border: none;
+}
+.rank-2 {
+  background: linear-gradient(135deg, #f0f4ff, #a9b4cc);
+  color: #1a1f2e;
+  border: none;
+}
+.rank-3 {
+  background: linear-gradient(135deg, #ffb98a, #b8693a);
+  color: #2a1000;
+  border: none;
+}
+
+.summary h3,
+.records h2 {
+  margin-top: 24px;
+}
+
+/* ---------- ボックス ---------- */
+.box-chart {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 140px;
+  padding-top: 10px;
+  margin-top: 8px;
+}
+
+.box-chart-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  font-size: 0.65rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.box-chart-bar {
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, #3a4470, #6b7596);
+  transform-origin: bottom;
+  animation: grow-up 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.box-chart-bar.is-win {
+  background: linear-gradient(to top, #2aa06b, #4cf0a0);
+}
+.box-chart-bar.is-best {
+  background: linear-gradient(to top, #e0a82e, #ffe08a);
+  box-shadow: 0 0 12px rgba(245, 200, 81, 0.7);
+}
+
+.box-chart-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-bottom: 14px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+.box-chart-line span {
+  position: absolute;
+  right: 0;
+  top: -16px;
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+/* ---------- ホーム ---------- */
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+.btn-row .btn {
+  flex: 1;
+}
+
+.btn-box {
+  background: linear-gradient(135deg, rgba(245, 200, 81, 0.25), rgba(180, 140, 255, 0.25));
+  border-color: rgba(245, 200, 81, 0.5);
+}
+
+.pl-win {
+  color: #4cf0a0;
+}
+.pl-lose {
+  color: var(--danger);
+}
+
+/* ---------- 記録 ---------- */
+.records-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.achievements {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.achievements li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  opacity: 0.5;
+}
+
+.achievements li.is-unlocked {
+  opacity: 1;
+  border-color: rgba(245, 200, 81, 0.45);
+  background: linear-gradient(160deg, rgba(245, 200, 81, 0.12), var(--panel));
+}
+
+.ach-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.ach-title {
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.ach-desc,
+.ach-date {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* ---------- トースト ---------- */
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  translate: -50% 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 420px);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(20, 27, 51, 0.95);
+  border: 1px solid rgba(245, 200, 81, 0.6);
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.5),
+    0 0 20px rgba(245, 200, 81, 0.25);
+  animation:
+    toast-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1),
+    fade-out 0.4s ease-in 2.8s forwards;
+}
+
+.toast-icon {
+  font-size: 1.8rem;
+}
+.toast-title {
+  font-weight: 800;
+}
+.toast-body {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- シェア ---------- */
+.share-body {
+  max-width: 420px;
+}
+
+.share-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1080 / 1350;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.share-loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+@keyframes fx-flash {
+  0% {
+    opacity: var(--strength, 0.8);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fx-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  10% {
+    translate: calc(var(--shake) * -1) calc(var(--shake) * 0.5);
+  }
+  20% {
+    translate: var(--shake) calc(var(--shake) * -0.6);
+  }
+  30% {
+    translate: calc(var(--shake) * -0.8) calc(var(--shake) * -0.3);
+  }
+  40% {
+    translate: calc(var(--shake) * 0.7) calc(var(--shake) * 0.5);
+  }
+  55% {
+    translate: calc(var(--shake) * -0.4) calc(var(--shake) * 0.2);
+  }
+  70% {
+    translate: calc(var(--shake) * 0.3) calc(var(--shake) * -0.2);
+  }
+  85% {
+    translate: calc(var(--shake) * -0.1) 0;
+  }
+}
+@keyframes charge-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: calc(var(--charge) * 3px) calc(var(--charge) * -2px);
+  }
+  50% {
+    translate: calc(var(--charge) * -3px) calc(var(--charge) * 2px);
+  }
+  75% {
+    translate: calc(var(--charge) * 2px) calc(var(--charge) * 3px);
+  }
+}
+@keyframes omen-sheen {
+  0% {
+    background-position: -200% 0;
+  }
+  60%,
+  100% {
+    background-position: 200% 0;
+  }
+}
+@keyframes stamp {
+  from {
+    scale: 2.4;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+  }
+}
+
+.modal-price {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.modal-price span {
+  color: var(--text);
+  font-weight: 700;
+  margin-left: 6px;
+}
+
+.home-pl {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.home-pl strong {
+  font-size: 1.1rem;
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes aura-pulse {
+  to {
+    opacity: 0.7;
   }
 }

@@ -23,6 +23,8 @@ export interface Card {
   sidJa?: string
   /** 裏面画像があるか（変身・両面カード） */
   dfc?: boolean
+  /** 市場価格（USD、データ取得時点）。n: 非フォイル、f: フォイル/サージフォイル */
+  usd?: { n?: number; f?: number }
 }
 
 /** スロットの1つの抽選結果候補 */
@@ -55,6 +57,10 @@ export interface PackDefinition {
   name: string
   /** パック画像（public/ からの相対パス）。ない場合は CSS で描いたパックを表示する */
   image?: string
+  /** 1パックの定価（USD）。収支の計算に使う */
+  priceUsd: number
+  /** 1ボックスのパック数 */
+  boxSize: number
   slots: Slot[]
   groups?: Record<string, SlotGroupRule>
 }
@@ -76,6 +82,8 @@ export interface TreatmentInfo {
 
 export interface SetDefinition {
   code: string
+  /** 価格データを取得した日（YYYY-MM-DD） */
+  pricesAsOf?: string
   name: string
   nameJa: string
   releasedAt: string
