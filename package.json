@@ -9,7 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "lint": "oxlint",
-    "data:fin": "NODE_USE_ENV_PROXY=1 node scripts/fetch-scryfall.ts"
+    "data": "NODE_USE_ENV_PROXY=1 node scripts/fetch-scryfall.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

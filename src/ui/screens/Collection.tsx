@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { collection, useCollection, type CollectionData } from '../../core/collection'
+import { FINISHES, FINISH_LABEL } from '../../core/finish'
 import { useSettings } from '../../core/settings'
 import type { Card, Finish, Rarity, SetDefinition } from '../../core/types'
 import { CardModal } from '../components/CardModal'
@@ -23,8 +24,6 @@ const COLORS = [
   { key: 'M', label: '多色' },
   { key: 'C', label: '無色' },
 ]
-const FINISHES: Finish[] = ['nonfoil', 'foil', 'surge']
-const FINISH_LABEL: Record<Finish, string> = { nonfoil: '通常', foil: 'フォイル', surge: 'サージ' }
 
 function colorKey(c: Card): string {
   if (c.colors.length === 0) return 'C'
@@ -32,18 +31,17 @@ function colorKey(c: Card): string {
   return c.colors
 }
 
-/** セット → コレクター番号の順に並べる */
-const SET_ORDER = ['fin', 'fic', 'fca', 'tfin']
-function sortCards(a: Card, b: Card) {
-  const s = SET_ORDER.indexOf(a.set) - SET_ORDER.indexOf(b.set)
+/** セット（メイン → 統率者 → …の順）→ コレクター番号の順に並べる */
+const sortCards = (order: string[]) => (a: Card, b: Card) => {
+  const s = order.indexOf(a.set) - order.indexOf(b.set)
   if (s !== 0) return s
   return parseInt(a.cn) - parseInt(b.cn) || a.cn.localeCompare(b.cn)
 }
 
+/** 持っている中でいちばん良い仕上げ。持っていなければそのプリントの基本の仕上げ */
 function bestFinish(c: Card, data: CollectionData): Finish {
-  if (collection.count(c.id, 'surge', data) > 0) return 'surge'
-  if (collection.count(c.id, 'foil', data) > 0) return 'foil'
-  return 'nonfoil'
+  for (let i = FINISHES.length - 1; i >= 0; i--) if (collection.count(c.id, FINISHES[i], data) > 0) return FINISHES[i]
+  return c.finishes.includes('nonfoil') ? 'nonfoil' : c.finishes[0]
 }
 
 export function Collection({ set }: { set: SetDefinition }) {
@@ -56,7 +54,7 @@ export function Collection({ set }: { set: SetDefinition }) {
   const [zoom, setZoom] = useState<Card | null>(null)
   const [menu, setMenu] = useState(false)
 
-  const all = useMemo(() => [...set.cards].sort(sortCards), [set])
+  const all = useMemo(() => [...set.cards].sort(sortCards(set.sources)), [set])
 
   const byTreatment = useMemo(() => {
     const m = new Map<string, { total: number; owned: number }>()

@@ -1,3 +1,4 @@
+import { FINISHES } from './finish'
 import type { Card, Finish, Pull, SetDefinition } from './types'
 
 /** そのカード・仕上げの市場価格（USD）。価格がなければ 0 */
@@ -19,10 +20,10 @@ export function formatUsd(v: number, opts: { sign?: boolean } = {}): string {
 export function collectionValue(cards: Card[], owned: Record<string, number>): number {
   let sum = 0
   for (const c of cards) {
-    const n = owned[`${c.id}:nonfoil`] ?? 0
-    const f = (owned[`${c.id}:foil`] ?? 0) + (owned[`${c.id}:surge`] ?? 0)
-    if (n) sum += n * priceOf(c, 'nonfoil')
-    if (f) sum += f * priceOf(c, 'foil')
+    for (const f of FINISHES) {
+      const n = owned[`${c.id}:${f}`] ?? 0
+      if (n) sum += n * priceOf(c, f)
+    }
   }
   return sum
 }

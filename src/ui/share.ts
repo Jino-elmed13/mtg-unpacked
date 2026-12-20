@@ -1,3 +1,4 @@
+import { isSpecialFoil } from '../core/finish'
 import { displayName, imageUrl } from '../core/images'
 import { formatUsd, pullValue } from '../core/prices'
 import type { Pull } from '../core/types'
@@ -128,7 +129,7 @@ export async function renderShareImage(o: ShareInput): Promise<Blob> {
     }
     g.restore()
 
-    if (p.finish === 'surge') {
+    if (isSpecialFoil(p.finish)) {
       const rb = g.createLinearGradient(x, y, x + cw, y + ch)
       ;['#ff5dd2', '#6fd3ff', '#f5c851', '#b48cff'].forEach((c, k) => rb.addColorStop(k / 3, c))
       g.lineWidth = 6

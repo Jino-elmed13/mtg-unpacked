@@ -1,5 +1,8 @@
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic'
-export type Finish = 'nonfoil' | 'foil' | 'surge'
+/**
+ * 仕上げ。surge 以降は特殊フォイル（セットごとに違う。Scryfall では別のプリントとして扱われる）
+ */
+export type Finish = 'nonfoil' | 'foil' | 'surge' | 'galaxy' | 'fracture' | 'silverscroll' | 'facet' | 'singularity'
 
 /** 1枚のプリント（同梱データの1行） */
 export interface Card {
@@ -42,7 +45,7 @@ export interface Slot {
   /** 表示用の名前 */
   name: string
   outcomes: Outcome[]
-  /** 同じ group を持つスロット間でフォイル（foil/surge）を最大何枚まで許すか */
+  /** 同じ group を持つスロット間でフォイル（通常フォイル・特殊フォイル）を最大何枚まで許すか */
   group?: string
   /** めくる順（小さいほど先に出る） */
   order: number
@@ -82,6 +85,8 @@ export interface TreatmentInfo {
 
 export interface SetDefinition {
   code: string
+  /** カードを含む Scryfall のセットコード（図鑑の並び順。例: ['fin', 'fic', 'fca', 'tfin']） */
+  sources: string[]
   /** 価格データを取得した日（YYYY-MM-DD） */
   pricesAsOf?: string
   name: string

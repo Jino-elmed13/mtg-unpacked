@@ -1,3 +1,4 @@
+import { isSpecialFoil, isUltraFoil } from './finish'
 import { pickOne, pickWeighted, type Rng } from './rng'
 import type { Card, Outcome, PackDefinition, Pull, SetDefinition } from './types'
 
@@ -20,7 +21,7 @@ export function validatePack(pack: PackDefinition, pools: Map<string, Card[]>): 
       const pool = pools.get(o.pool)
       if (!pool) errors.push(`${slot.name}: プール "${o.pool}" が未定義`)
       else if (pool.length === 0) errors.push(`${slot.name}: プール "${o.pool}" が空`)
-      else if (o.finish !== 'nonfoil' && pool.some((c) => !c.finishes.includes(o.finish))) {
+      else if (pool.some((c) => !c.finishes.includes(o.finish))) {
         errors.push(`${slot.name}: プール "${o.pool}" に ${o.finish} が存在しないカードがある`)
       }
     }
@@ -68,7 +69,8 @@ export function hitScore(p: Pull): number {
   let s = RARITY_SCORE[p.card.rarity]
   if (p.card.treatment !== 'default' && p.card.treatment !== 'token' && p.card.treatment !== 'fullartLand') s += 1
   if (p.finish === 'foil') s += 1
-  if (p.finish === 'surge') s += 3
+  if (isSpecialFoil(p.finish)) s += 3
+  if (isUltraFoil(p.finish)) s += 5
   if (p.card.treatment === 'chocobo') s += 5
   return s
 }
@@ -76,8 +78,9 @@ export function hitScore(p: Pull): number {
 export type HitTier = 'normal' | 'rare' | 'mythic' | 'jackpot'
 
 export function hitTier(p: Pull): HitTier {
-  if (p.card.treatment === 'chocobo' || (p.finish === 'surge' && p.card.rarity === 'mythic')) return 'jackpot'
-  if (p.card.rarity === 'mythic' || p.finish === 'surge') return 'mythic'
+  if (p.card.treatment === 'chocobo' || isUltraFoil(p.finish) || (isSpecialFoil(p.finish) && p.card.rarity === 'mythic'))
+    return 'jackpot'
+  if (p.card.rarity === 'mythic' || isSpecialFoil(p.finish)) return 'mythic'
   if (p.card.rarity === 'rare') return 'rare'
   return 'normal'
 }

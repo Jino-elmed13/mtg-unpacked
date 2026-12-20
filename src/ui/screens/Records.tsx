@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { achievementsFor, completion } from '../../core/achievements'
-import { useCollection } from '../../core/collection'
+import { HOF_SIZE, useCollection } from '../../core/collection'
 import { collectionValue, formatUsd, spentOn } from '../../core/prices'
 import { useSettings } from '../../core/settings'
 import type { Card, Finish, SetDefinition } from '../../core/types'
@@ -26,7 +26,10 @@ export function Records({ set }: { set: SetDefinition }) {
   const value = collectionValue(set.cards, data.owned)
   const diff = value - spent
   const best = Math.max(0, ...set.packs.map((p) => data.bestPack?.[p.id] ?? 0))
-  const hof = (data.hof ?? []).filter((h) => byId.has(h.cardId))
+  const hof = (data.hof ?? [])
+    .filter((h) => byId.has(h.cardId))
+    .sort((a, b) => b.usd - a.usd || a.at - b.at)
+    .slice(0, HOF_SIZE)
   const achievements = achievementsFor(set)
   const unlocked = achievements.filter((a) => data.achievements?.[a.id])
 

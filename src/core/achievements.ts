@@ -1,4 +1,5 @@
 import { collection, type CollectionData } from './collection'
+import { FINISHES, isSpecialFoil } from './finish'
 import { packValue } from './prices'
 import type { Card, Finish, PackDefinition, Pull, SetDefinition } from './types'
 
@@ -23,7 +24,11 @@ export interface AchievementDef {
 
 const packsOf = (ctx: AchievementContext) => ctx.set.packs.reduce((s, p) => s + (ctx.data.packsOpened[p.id] ?? 0), 0)
 
-const ownsAny = (ctx: AchievementContext, pred: (c: Card) => boolean, finishes: Finish[] = ['nonfoil', 'foil', 'surge']) =>
+const SPECIAL = FINISHES.filter(isSpecialFoil)
+const FOILS = FINISHES.filter((f) => f !== 'nonfoil')
+const hasSpecial = (set: SetDefinition) => set.cards.some((c) => c.finishes.some(isSpecialFoil))
+
+const ownsAny = (ctx: AchievementContext, pred: (c: Card) => boolean, finishes: Finish[] = FINISHES) =>
   ctx.set.cards.some((c) => pred(c) && finishes.some((f) => collection.count(c.id, f, ctx.data) > 0))
 
 const countOf = (ctx: AchievementContext, pred: (c: Card) => boolean, finish: Finish) =>
@@ -49,13 +54,22 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: 'packs-100', icon: '💯', title: '開封マスター', desc: 'パックを100個開ける', test: (c) => packsOf(c) >= 100 },
   { key: 'first-box', icon: '🎁', title: 'ボックス開封', desc: '1ボックスを最後まで開ける', test: (c) => c.set.packs.some((p) => (c.data.boxesOpened?.[p.id] ?? 0) >= 1) },
   { key: 'first-mythic', icon: '🔶', title: '神話との遭遇', desc: '神話レアを引く', test: (c) => ownsAny(c, (x) => x.rarity === 'mythic') },
-  { key: 'first-surge', icon: '🌈', title: 'サージの輝き', desc: 'サージフォイルを引く', test: (c) => ownsAny(c, () => true, ['surge']) },
+  {
+    // 保存済みの実績と互換を保つため、キーは first-surge のまま
+    key: 'first-surge',
+    icon: '🌈',
+    title: '特別な輝き',
+    desc: '特殊フォイル（サージ・ギャラクシーなど）を引く',
+    available: hasSpecial,
+    test: (c) => ownsAny(c, () => true, SPECIAL),
+  },
   {
     key: 'surge-10',
     icon: '✨',
     title: '虹の収集家',
-    desc: 'サージフォイルを10枚集める',
-    test: (c) => countOf(c, () => true, 'surge') >= 10,
+    desc: '特殊フォイルを10枚集める',
+    available: hasSpecial,
+    test: (c) => SPECIAL.reduce((s, f) => s + countOf(c, () => true, f), 0) >= 10,
   },
   {
     key: 'chocobo',
@@ -71,7 +85,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     title: '時を超えて',
     desc: 'Through the Ages をフォイルで引く',
     available: hasTreatment('throughTheAges'),
-    test: (c) => ownsAny(c, (x) => x.treatment === 'throughTheAges', ['foil', 'surge']),
+    test: (c) => ownsAny(c, (x) => x.treatment === 'throughTheAges', FOILS),
   },
   {
     key: 'all-lands',

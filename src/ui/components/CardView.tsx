@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import { displayName, imageUrl, type ImageSize } from '../../core/images'
+import { isSpecialFoil } from '../../core/finish'
 import type { Card, Finish } from '../../core/types'
 import { asset } from './PackArt'
 
@@ -38,7 +39,7 @@ export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy
 
   return (
     <div
-      className={`card finish-${finish} rarity-${card.rarity} ${dim ? 'dim' : ''} ${className ?? ''}`}
+      className={`card finish-${finish} ${isSpecialFoil(finish) ? 'special-foil' : ''} rarity-${card.rarity} ${dim ? 'dim' : ''} ${className ?? ''}`}
       style={style}
       onClick={onClick}
       onPointerMove={onPointerMove}
@@ -69,7 +70,7 @@ export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy
         />
       )}
       {finish !== 'nonfoil' && <div className="foil-layer" aria-hidden />}
-      {finish === 'surge' && <div className="surge-glare" aria-hidden />}
+      {isSpecialFoil(finish) && <div className="surge-glare" aria-hidden />}
     </div>
   )
 }

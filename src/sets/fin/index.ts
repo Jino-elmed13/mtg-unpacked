@@ -195,6 +195,7 @@ const TREATMENT_ORDER: FinTreatment[] = [
 
 export const fin: SetDefinition = {
   code: 'fin',
+  sources: ['fin', 'fic', 'fca', 'tfin'],
   name: 'FINAL FANTASY',
   nameJa: 'ファイナルファンタジー',
   releasedAt: '2025-06-13',
