@@ -27,6 +27,7 @@ interface ScryfallCard extends ScryfallLike {
   finishes: string[]
   image_uris?: Record<string, string>
   card_faces?: ScryfallFace[]
+  prices?: Record<string, string | null>
 }
 
 const SETS = ['fin', 'fic', 'fca', 'tfin']
@@ -71,6 +72,13 @@ function colorsOf(c: ScryfallCard): string {
   return 'WUBRG'.split('').filter((x) => cols.includes(x)).join('')
 }
 
+function priceOf(c: ScryfallCard | undefined): Card['usd'] {
+  const num = (v: string | null | undefined) => (v ? Number(v) : undefined)
+  const n = num(c?.prices?.usd)
+  const f = num(c?.prices?.usd_foil)
+  return n === undefined && f === undefined ? undefined : { n, f }
+}
+
 function finishesOf(c: ScryfallCard): Finish[] {
   const promo = c.promo_types ?? []
   const out: Finish[] = []
@@ -107,6 +115,8 @@ async function main() {
         sid: c.id,
         sidJa: jp && !isJaOnly ? jp.id : undefined,
         dfc: !c.image_uris && !!c.card_faces?.[1]?.image_uris ? true : undefined,
+        // 価格は英語版のものを使う（日本語版は価格が付いていないことが多い）
+        usd: priceOf(c) ?? priceOf(jp),
       })
     }
     console.log(`${set}: en ${en.length}, ja ${ja.length}`)
@@ -121,7 +131,10 @@ async function main() {
 
   const outPath = fileURLToPath(new URL('../src/sets/fin/cards.json', import.meta.url))
   await writeFile(outPath, JSON.stringify(cards, null, 0).replace(/\},\{/g, '},\n{') + '\n')
-  console.log(`wrote ${cards.length} cards → ${outPath}`)
+  const metaPath = fileURLToPath(new URL('../src/sets/fin/meta.json', import.meta.url))
+  await writeFile(metaPath, JSON.stringify({ pricesAsOf: new Date().toISOString().slice(0, 10) }, null, 2) + '\n')
+  const priced = cards.filter((c) => c.usd).length
+  console.log(`wrote ${cards.length} cards (${priced} with prices) → ${outPath}`)
 }
 
 main().catch((e) => {

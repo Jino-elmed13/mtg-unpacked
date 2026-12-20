@@ -1,64 +1,167 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { evaluate } from '../../core/achievements'
 import { collection } from '../../core/collection'
-import { buildPools, hitScore, hitTier, openPack, type HitTier } from '../../core/generator'
-import { displayName, imageUrl, preload } from '../../core/images'
+import { buildPools, openPack } from '../../core/generator'
+import { imageUrl, preload } from '../../core/images'
+import { planReveal, type CardPlan } from '../../core/omen'
+import { formatUsd, packValue, pullValue } from '../../core/prices'
 import { cryptoRng } from '../../core/rng'
 import { useSettings } from '../../core/settings'
+import { sfx } from '../../core/sound'
 import type { PackDefinition, Pull, SetDefinition } from '../../core/types'
-import { CardBack, CardView } from '../components/CardView'
 import { CardModal } from '../components/CardModal'
+import { useCountUp } from '../components/CountUp'
 import { PackArt } from '../components/PackArt'
+import { ShareSheet } from '../components/ShareSheet'
+import { coins, flash } from '../fx'
 import { navigate } from '../nav'
+import type { ShareInput } from '../share'
+import { BoxSummary, rankPulls, type PackRecord } from '../opening/BoxSummary'
+import { announceAchievements, celebrate, type RevealInfo } from '../opening/celebrate'
+import { Reveal } from '../opening/Reveal'
+import { Summary } from '../opening/Summary'
 
-type Phase = 'sealed' | 'tearing' | 'reveal' | 'summary'
+type Phase = 'sealed' | 'tearing' | 'reveal' | 'summary' | 'boxSummary'
 
-const FINISH_LABEL = { nonfoil: '', foil: 'フォイル', surge: 'サージフォイル' } as const
-const TIER_LABEL: Record<HitTier, string> = { normal: '', rare: 'RARE', mythic: 'MYTHIC', jackpot: 'JACKPOT!!' }
+interface Deal {
+  pulls: Pull[]
+  plan: CardPlan[]
+}
 
-export function Opening({ set, pack }: { set: SetDefinition; pack: PackDefinition }) {
+export function Opening({ set, pack, box = false }: { set: SetDefinition; pack: PackDefinition; box?: boolean }) {
   const prefs = useSettings()
   const pools = useMemo(() => buildPools(set), [set])
-  const [pulls, setPulls] = useState(() => openPack(pack, pools, cryptoRng()))
+  const newDeal = (): Deal => {
+    const rng = cryptoRng()
+    const pulls = openPack(pack, pools, rng)
+    return { pulls, plan: planReveal(pulls, rng) }
+  }
+  const [deal, setDeal] = useState(newDeal)
   const [phase, setPhase] = useState<Phase>('sealed')
   const [index, setIndex] = useState(0)
-  const [flipped, setFlipped] = useState(false)
-  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const [records, setRecords] = useState<PackRecord[]>([])
+  const [hud, setHud] = useState({ from: 0, to: 0 })
+  const [brokeEven, setBrokeEven] = useState(false)
   const [zoom, setZoom] = useState<Pull | null>(null)
+  const [share, setShare] = useState<ShareInput | null>(null)
+  const pendingAch = useRef<string[]>([])
+  const revealed = useRef(0)
+
+  const { pulls, plan } = deal
+  const current = records[records.length - 1] as PackRecord | undefined
+  /** ボックスの中で、いま何パック目を扱っているか（0 始まり） */
+  const boxIndex = phase === 'sealed' || phase === 'tearing' ? records.length : records.length - 1
 
   // パックを破る前に全カードの画像を先読みしておく
   useEffect(() => {
     preload(pulls.map((p) => imageUrl(p.card, { lang: prefs.lang })))
   }, [pulls, prefs.lang])
 
+  // 実績は結果画面で知らせる（めくる前に当たりがばれないように）
+  useEffect(() => {
+    if ((phase === 'summary' || phase === 'boxSummary') && pendingAch.current.length) {
+      announceAchievements(pendingAch.current.splice(0))
+    }
+  }, [phase])
+
+  /** 1パックをコレクションに入れ、実績を判定する */
+  const commitPack = (p: Pull[], lastOfBox: boolean): PackRecord => {
+    const result = collection.addPack(pack.id, p)
+    if (lastOfBox) collection.recordBox(pack.id)
+    pendingAch.current.push(...collection.unlock(evaluate({ set, data: collection.get(), pack, pulls: p })))
+    return { pulls: p, result }
+  }
+
   const tear = () => {
     if (phase !== 'sealed') return
-    setFresh(collection.addPack(pack.id, pulls))
+    sfx.tear()
+    const rec = commitPack(pulls, box && records.length + 1 === pack.boxSize)
+    setRecords((r) => [...(box ? r : []), rec])
     setPhase('tearing')
     window.setTimeout(() => setPhase('reveal'), 900)
   }
 
-  const flip = () => {
-    if (flipped) return
-    setFlipped(true)
-    const tier = hitTier(pulls[index])
-    if (prefs.vibrate && (tier === 'mythic' || tier === 'jackpot')) navigator.vibrate?.(tier === 'jackpot' ? [80, 60, 160] : 60)
+  /** そのカードが今回はじめて手に入れたものか（同じパックに2枚あれば最初の1枚だけ） */
+  const isNewAt = (i: number) =>
+    !!current?.result.fresh.has(pulls[i].card.id) && pulls.findIndex((p) => p.card.id === pulls[i].card.id) === i
+
+  const onRevealed = (info: RevealInfo, el: Element | null) => {
+    const pull = pulls[index]
+    const value = pullValue(pull)
+    const before = revealed.current
+    revealed.current = before + value
+    setHud({ from: before, to: revealed.current })
+    celebrate(pull, {
+      ...info,
+      surprise: plan[index].surprise,
+      isNew: isNewAt(index),
+      value,
+      el,
+      vibrate: prefs.vibrate,
+    })
+    if (before < pack.priceUsd && revealed.current >= pack.priceUsd) {
+      // パックの定価を超えた瞬間
+      window.setTimeout(() => {
+        setBrokeEven(true)
+        sfx.coin()
+        coins(30)
+      }, 700)
+    }
   }
 
   const next = () => {
-    if (index + 1 >= pulls.length) {
-      setPhase('summary')
-      return
-    }
-    setIndex((i) => i + 1)
-    setFlipped(false)
+    if (index + 1 >= pulls.length) setPhase('summary')
+    else setIndex((i) => i + 1)
   }
 
   const again = () => {
-    setPulls(openPack(pack, pools, cryptoRng()))
+    if (box && records.length >= pack.boxSize) setRecords([])
+    setDeal(newDeal())
     setPhase('sealed')
     setIndex(0)
-    setFlipped(false)
+    setHud({ from: 0, to: 0 })
+    setBrokeEven(false)
+    revealed.current = 0
     setZoom(null)
+  }
+
+  /** ボックスの残りのパックをまとめて開ける */
+  const openRest = () => {
+    const recs = [...records]
+    // まだ破っていないパックがあれば、それも含める
+    let firstPulls: Pull[] | null = phase === 'sealed' ? pulls : null
+    while (recs.length < pack.boxSize) {
+      const p = firstPulls ?? newDeal().pulls
+      firstPulls = null
+      recs.push(commitPack(p, recs.length + 1 === pack.boxSize))
+    }
+    sfx.tear()
+    flash('#ffffff', 0.5, 400)
+    setRecords(recs)
+    setPhase('boxSummary')
+  }
+
+
+  const title = `${set.nameJa} ${pack.name}`
+  const shareSummary = () =>
+    setShare({
+      title,
+      subtitle: box ? `ボックス ${boxIndex + 1} パック目` : '1パック開封',
+      value: packValue(pulls),
+      cost: pack.priceUsd,
+      pulls: rankPulls(pulls),
+      lang: prefs.lang,
+    })
+  const shareBox = () => {
+    const all = records.flatMap((r) => r.pulls)
+    setShare({
+      title,
+      subtitle: `1ボックス（${records.length} パック）開封`,
+      value: packValue(all),
+      cost: pack.priceUsd * records.length,
+      pulls: rankPulls(all),
+      lang: prefs.lang,
+    })
   }
 
   return (
@@ -67,7 +170,7 @@ export function Opening({ set, pack }: { set: SetDefinition; pack: PackDefinitio
         <button className="btn-link" onClick={() => navigate('/')}>
           ← ホーム
         </button>
-        <span className="topbar-title">{set.nameJa}</span>
+        <span className="topbar-title">{box ? `ボックス開封 ${Math.min(boxIndex + 1, pack.boxSize)} / ${pack.boxSize}` : set.nameJa}</span>
         {phase === 'reveal' ? (
           <button className="btn-link" onClick={() => setPhase('summary')}>
             スキップ
@@ -78,23 +181,50 @@ export function Opening({ set, pack }: { set: SetDefinition; pack: PackDefinitio
       </nav>
 
       {(phase === 'sealed' || phase === 'tearing') && (
-        <SealedPack set={set} pack={pack} tearing={phase === 'tearing'} onTear={tear} />
-      )}
-
-      {phase === 'reveal' && (
-        <RevealStack
-          pulls={pulls}
-          index={index}
-          flipped={flipped}
-          fresh={fresh}
-          lang={prefs.lang}
-          onFlip={flip}
-          onNext={next}
+        <SealedPack
+          set={set}
+          pack={pack}
+          tearing={phase === 'tearing'}
+          onTear={tear}
+          onOpenRest={box ? openRest : undefined}
+          restCount={pack.boxSize - records.length}
         />
       )}
 
-      {phase === 'summary' && (
-        <Summary pulls={pulls} fresh={fresh} lang={prefs.lang} onZoom={setZoom} onAgain={again} setCode={set.code} />
+      {phase === 'reveal' && (
+        <>
+          <PackHud index={index} total={pulls.length} hud={hud} price={pack.priceUsd} brokeEven={brokeEven} />
+          <Reveal
+            key={index}
+            pull={pulls[index]}
+            plan={plan[index]}
+            under={pulls.slice(index + 1, index + 4)}
+            isNew={isNewAt(index)}
+            lang={prefs.lang}
+            onRevealed={onRevealed}
+            onNext={next}
+          />
+        </>
+      )}
+
+      {phase === 'summary' && current && (
+        <Summary
+          set={set}
+          pack={pack}
+          pulls={pulls}
+          result={current.result}
+          lang={prefs.lang}
+          box={box ? { index: boxIndex, size: pack.boxSize } : undefined}
+          onZoom={setZoom}
+          onShare={shareSummary}
+          onAgain={again}
+          onSkipBox={openRest}
+          onBoxSummary={() => setPhase('boxSummary')}
+        />
+      )}
+
+      {phase === 'boxSummary' && records.length > 0 && (
+        <BoxSummary set={set} pack={pack} records={records} lang={prefs.lang} onZoom={setZoom} onShare={shareBox} onAgain={again} />
       )}
 
       {zoom && (
@@ -102,7 +232,40 @@ export function Opening({ set, pack }: { set: SetDefinition; pack: PackDefinitio
           <p className="pull-label">{zoom.label ?? zoom.slotName}</p>
         </CardModal>
       )}
+      {share && <ShareSheet input={share} onClose={() => setShare(null)} />}
     </main>
+  )
+}
+
+/** めくった分の合計額と、定価までのゲージ */
+function PackHud({
+  index,
+  total,
+  hud,
+  price,
+  brokeEven,
+}: {
+  index: number
+  total: number
+  hud: { from: number; to: number }
+  price: number
+  brokeEven: boolean
+}) {
+  const shown = useCountUp(hud.to, { from: hud.from, duration: 700 })
+  return (
+    <div className={`pack-hud ${brokeEven ? 'is-broke' : ''}`}>
+      <span className="hud-count">
+        {index + 1} / {total}
+      </span>
+      <div className="hud-value">
+        <span className="hud-amount">{formatUsd(shown)}</span>
+        <small> / {formatUsd(price)}</small>
+        {brokeEven && <span className="hud-broke">元取り！</span>}
+      </div>
+      <div className="hud-bar">
+        <div style={{ width: `${Math.min(1, shown / price) * 100}%` }} />
+      </div>
+    </div>
   )
 }
 
@@ -112,11 +275,16 @@ function SealedPack({
   pack,
   tearing,
   onTear,
+  onOpenRest,
+  restCount,
 }: {
   set: SetDefinition
   pack: PackDefinition
   tearing: boolean
   onTear: () => void
+  /** ボックス開封のときだけ: 残りをまとめて開ける */
+  onOpenRest?: () => void
+  restCount: number
 }) {
   const [progress, setProgress] = useState(0)
   const start = useRef<{ x: number; min: number; max: number } | null>(null)
@@ -162,170 +330,11 @@ function SealedPack({
           タップで開封
         </button>
       )}
-    </section>
-  )
-}
-
-function RevealStack({
-  pulls,
-  index,
-  flipped,
-  fresh,
-  lang,
-  onFlip,
-  onNext,
-}: {
-  pulls: Pull[]
-  index: number
-  flipped: boolean
-  fresh: Set<string>
-  lang: 'ja' | 'en'
-  onFlip: () => void
-  onNext: () => void
-}) {
-  const [drag, setDrag] = useState({ x: 0, y: 0 })
-  const [leaving, setLeaving] = useState<null | number>(null)
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const current = pulls[index]
-  const tier = hitTier(current)
-
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (leaving !== null) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    start.current = { x: e.clientX, y: e.clientY }
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (!start.current || !flipped) return
-    setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y })
-  }
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    const s = start.current
-    start.current = null
-    if (!s) return
-    const dx = e.clientX - s.x
-    const dy = e.clientY - s.y
-    const moved = Math.hypot(dx, dy)
-    if (!flipped) {
-      onFlip()
-      return
-    }
-    if (moved < 10 || Math.abs(dx) > 70 || Math.abs(dy) > 90) {
-      // タップか十分なスワイプで次のカードへ
-      const dir = moved < 10 ? -1 : Math.sign(dx || -1)
-      setLeaving(dir)
-      window.setTimeout(() => {
-        setLeaving(null)
-        setDrag({ x: 0, y: 0 })
-        onNext()
-      }, 260)
-    } else {
-      setDrag({ x: 0, y: 0 })
-    }
-  }
-
-  const transform =
-    leaving !== null
-      ? `translate(${leaving * 140}vw, -10vh) rotate(${leaving * 30}deg)`
-      : `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 18}deg)`
-
-  return (
-    <section className="reveal">
-      <div className="reveal-counter">
-        {index + 1} / {pulls.length}
-      </div>
-
-      <div className="reveal-stage">
-        {/* 下に重なっているカード（裏向き） */}
-        {pulls.slice(index + 1, index + 4).map((p, i) => (
-          <CardBack
-            key={`${p.card.id}-${index + 1 + i}`}
-            className="stack-under"
-            style={{ transform: `translateY(${(i + 1) * 6}px) scale(${1 - (i + 1) * 0.02})`, zIndex: 10 - i }}
-          />
-        ))}
-
-        <div
-          key={index}
-          className={`reveal-card tier-${tier} ${flipped ? 'is-flipped' : ''} ${leaving !== null ? 'is-leaving' : ''} ${drag.x || drag.y ? 'is-dragging' : ''}`}
-          style={{ transform, zIndex: 20 }}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={() => {
-            start.current = null
-            setDrag({ x: 0, y: 0 })
-          }}
-        >
-          <div className="flip">
-            <CardBack className="flip-back" glow={tier === 'normal' ? undefined : tier} />
-            <div className="flip-front">
-              <CardView card={current.card} finish={current.finish} lang={lang} />
-              {flipped && tier !== 'normal' && <div className={`burst burst-${tier}`} aria-hidden />}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={`reveal-caption ${flipped ? 'show' : ''}`}>
-        {flipped ? (
-          <>
-            <div className="reveal-badges">
-              {TIER_LABEL[tier] && <span className={`badge badge-${tier}`}>{TIER_LABEL[tier]}</span>}
-              {fresh.has(current.card.id) && <span className="badge badge-new">NEW</span>}
-              {FINISH_LABEL[current.finish] && <span className="badge">{FINISH_LABEL[current.finish]}</span>}
-            </div>
-            <div className="reveal-name">{displayName(current.card, lang)}</div>
-            <div className="muted">{current.label ?? current.slotName}</div>
-          </>
-        ) : (
-          <div className="hint">タップでめくる</div>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function Summary({
-  pulls,
-  fresh,
-  lang,
-  onZoom,
-  onAgain,
-  setCode,
-}: {
-  pulls: Pull[]
-  fresh: Set<string>
-  lang: 'ja' | 'en'
-  onZoom: (p: Pull) => void
-  onAgain: () => void
-  setCode: string
-}) {
-  const sorted = [...pulls].sort((a, b) => hitScore(b) - hitScore(a))
-  const newCount = new Set(pulls.filter((p) => fresh.has(p.card.id)).map((p) => p.card.id)).size
-
-  return (
-    <section className="summary">
-      <h2>開封結果</h2>
-      <p className="muted">
-        新しく手に入れたカード: <strong>{newCount}</strong> 種
-      </p>
-      <div className="grid summary-grid">
-        {sorted.map((p, i) => (
-          <figure key={i} className={`grid-item tier-${hitTier(p)}`}>
-            <CardView card={p.card} finish={p.finish} lang={lang} size="normal" onClick={() => onZoom(p)} />
-            {fresh.has(p.card.id) && <span className="badge badge-new grid-badge">NEW</span>}
-            <figcaption>{p.label ?? p.slotName}</figcaption>
-          </figure>
-        ))}
-      </div>
-      <div className="summary-actions">
-        <button className="btn btn-primary" onClick={onAgain}>
-          もう1パック開ける
+      {!tearing && onOpenRest && restCount > 1 && (
+        <button className="btn" onClick={onOpenRest}>
+          残り {restCount} パックをまとめて開ける
         </button>
-        <button className="btn" onClick={() => navigate(`/collection/${setCode}`)}>
-          図鑑を見る
-        </button>
-      </div>
+      )}
     </section>
   )
 }

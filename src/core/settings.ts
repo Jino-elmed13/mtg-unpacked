@@ -7,9 +7,13 @@ export interface Settings {
   lang: 'ja' | 'en'
   /** 当たりカードで端末を振動させる */
   vibrate: boolean
+  /** 効果音を鳴らす */
+  sound: boolean
+  /** 端末の傾きでフォイルの光を動かす */
+  tilt: boolean
 }
 
-const defaults: Settings = { lang: 'ja', vibrate: true }
+const defaults: Settings = { lang: 'ja', vibrate: true, sound: true, tilt: false }
 
 function load(): Settings {
   try {
