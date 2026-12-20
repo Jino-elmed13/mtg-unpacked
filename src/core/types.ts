@@ -53,6 +53,8 @@ export interface SlotGroupRule {
 export interface PackDefinition {
   id: string
   name: string
+  /** パック画像（public/ からの相対パス）。ない場合は CSS で描いたパックを表示する */
+  image?: string
   slots: Slot[]
   groups?: Record<string, SlotGroupRule>
 }

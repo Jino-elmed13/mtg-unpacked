@@ -85,7 +85,8 @@ export function Home() {
           Wizards of the Coast LLC の商標です。FINAL FANTASY は株式会社スクウェア・エニックスの商標です。
         </p>
         <p>
-          カード情報と画像: <a href="https://scryfall.com">Scryfall</a>。封入率は公式記事の値をもとにした近似です。
+          カード情報と画像: <a href="https://scryfall.com">Scryfall</a>。パック画像とカード裏面は Wizards of the Coast
+          の公式画像です。封入率は公式記事の値をもとにした近似です。
         </p>
       </footer>
     </main>
