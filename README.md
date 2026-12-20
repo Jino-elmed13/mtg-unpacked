@@ -3,9 +3,9 @@
 スマホで遊べる、MTG コレクター・ブースターの開封シミュレーター＆コレクション図鑑です（非公式ファンメイド）。
 第1弾は **FINAL FANTASY（FIN）コレクター・ブースター**。
 
-- パックを横になぞって破り、15枚＋トークンを1枚ずつめくる
+- 公式パッケージのパックを横になぞって破り、15枚＋トークンを1枚ずつめくる
 - レア・神話レア・サージフォイルなどの当たりは、めくる前から裏面が光る
-- 引いたカードは図鑑に記録される（仕様・レアリティ・色・所持状況で絞り込み、コンプ率を表示）
+- 引いたカードは図鑑に記録される。未取得のカードは MTG の裏面で表示（仕様・レアリティ・色・所持状況で絞り込み、コンプ率を表示）
 - データはブラウザの localStorage にだけ保存。JSON でエクスポート/インポートできる
 - PWA に対応しているので、ホーム画面に追加してアプリのように使える。一度見たカード画像は端末にキャッシュされる
 
@@ -66,5 +66,7 @@ FIN・FIC（統率者）・FCA（Through the Ages）・TFIN（トークン）を
 ## クレジット
 
 - カード情報・画像: [Scryfall](https://scryfall.com)（画像は Scryfall の CDN から直接表示し、リポジトリには含めていません）
+- パック画像（`public/img/fin-collector-booster.webp`）: Wizards of the Coast の WPN 製品ページの公式画像
+- カード裏面（`public/img/card-back*.webp`）: Magic: The Gathering の公式カード裏面（Scryfall 配信の画像）
 - 本アプリは Wizards of the Coast の Fan Content Policy に基づく非公式のファンコンテンツです。Wizards of the Coast の承認・後援は受けていません。
   Magic: The Gathering は Wizards of the Coast LLC の商標です。FINAL FANTASY は株式会社スクウェア・エニックスの商標です。

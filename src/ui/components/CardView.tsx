@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import { displayName, imageUrl, type ImageSize } from '../../core/images'
 import type { Card, Finish } from '../../core/types'
+import { asset } from './PackArt'
 
 interface Props {
   card: Card
@@ -69,14 +70,29 @@ export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy
   )
 }
 
-/** 自作のカード裏面（公式の裏面画像は使わない） */
-export function CardBack({ glow, className, style }: { glow?: string; className?: string; style?: CSSProperties }) {
+/** MTG のカード裏面（画像は public/img に同梱） */
+export function CardBack({
+  glow,
+  small,
+  className,
+  style,
+  onClick,
+}: {
+  glow?: string
+  /** 図鑑のグリッド用の軽い画像を使う */
+  small?: boolean
+  className?: string
+  style?: CSSProperties
+  onClick?: () => void
+}) {
   return (
-    <div className={`card card-back ${glow ? `glow-${glow}` : ''} ${className ?? ''}`} style={style}>
-      <div className="card-back-inner">
-        <div className="card-back-crystal" />
-        <span className="card-back-title">UNPACKED</span>
-      </div>
+    <div
+      className={`card card-back ${glow ? `glow-${glow}` : ''} ${className ?? ''}`}
+      style={style}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+    >
+      <img className="loaded" src={asset(small ? 'img/card-back-small.webp' : 'img/card-back.webp')} alt="" draggable={false} />
     </div>
   )
 }

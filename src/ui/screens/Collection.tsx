@@ -3,7 +3,7 @@ import { collection, useCollection, type CollectionData } from '../../core/colle
 import { useSettings } from '../../core/settings'
 import type { Card, Finish, Rarity, SetDefinition } from '../../core/types'
 import { CardModal } from '../components/CardModal'
-import { CardView } from '../components/CardView'
+import { CardBack, CardView } from '../components/CardView'
 import { navigate } from '../nav'
 
 type OwnedFilter = 'all' | 'owned' | 'missing'
@@ -164,14 +164,11 @@ export function Collection({ set }: { set: SetDefinition }) {
           const total = FINISHES.reduce((s, f) => s + collection.count(c.id, f, data), 0)
           return (
             <figure key={c.id} className="grid-item">
-              <CardView
-                card={c}
-                finish={has ? bestFinish(c, data) : 'nonfoil'}
-                lang={prefs.lang}
-                dim={!has}
-                lazy
-                onClick={() => setZoom(c)}
-              />
+              {has ? (
+                <CardView card={c} finish={bestFinish(c, data)} lang={prefs.lang} lazy onClick={() => setZoom(c)} />
+              ) : (
+                <CardBack small onClick={() => setZoom(c)} />
+              )}
               {total > 0 && <span className="count-badge">×{total}</span>}
               <figcaption>#{c.cn}</figcaption>
             </figure>
@@ -182,7 +179,10 @@ export function Collection({ set }: { set: SetDefinition }) {
 
       {zoom && (
         <CardModal card={zoom} finish={bestFinish(zoom, data)} lang={prefs.lang} onClose={() => setZoom(null)}>
-          <p className="muted">{set.treatments.find((t) => t.key === zoom.treatment)?.label}</p>
+          <p className="muted">
+            {set.treatments.find((t) => t.key === zoom.treatment)?.label}
+            {!collection.hasCard(zoom.id, data) && ' ・ 未取得'}
+          </p>
           <ul className="owned-list">
             {zoom.finishes.map((f) => (
               <li key={f}>

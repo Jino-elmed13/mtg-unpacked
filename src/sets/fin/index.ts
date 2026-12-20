@@ -77,6 +77,7 @@ const o = (weight: number, pool: string, finish: Outcome['finish'], label?: stri
 const collector: PackDefinition = {
   id: 'fin-collector',
   name: 'コレクター・ブースター',
+  image: 'img/fin-collector-booster.webp',
   groups: {
     // 「Booster Fun レア/神話レア 3枚」の枠には、フォイル/サージは最大1枚まで
     boosterFunRares: { maxFoil: 1 },
