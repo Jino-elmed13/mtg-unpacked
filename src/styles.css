@@ -525,14 +525,16 @@ h3 {
 }
 
 /*
- * サージフォイル: 線のない淡い虹が大きくゆっくり流れる、パールのような光沢。
- * 指の位置で色味（hue）とハイライトが変わる。
+ * サージフォイル（エッジ＆スイープ）: 中央の絵柄はほぼそのままに、
+ * カードの縁に虹が乗り、光の帯がときどき横切る。指の位置で色味とハイライトが変わる。
  */
 .finish-surge .foil-layer {
   overflow: hidden;
-  opacity: 0.38;
+  opacity: 0.55;
   background: none;
   animation: none;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 55%, #000 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 55%, #000 100%);
 }
 
 .finish-surge .foil-layer::before {
@@ -540,30 +542,31 @@ h3 {
   position: absolute;
   inset: -60%;
   background: repeating-linear-gradient(
-    120deg,
-    hsl(330 70% 78%) 0%,
-    hsl(45 80% 78%) 12%,
-    hsl(160 60% 75%) 24%,
-    hsl(210 75% 80%) 36%,
-    hsl(275 60% 80%) 48%,
-    hsl(330 70% 78%) 60%
+    115deg,
+    hsl(0 85% 62%) 0%,
+    hsl(40 95% 62%) 3.5%,
+    hsl(95 75% 58%) 7%,
+    hsl(180 85% 58%) 10.5%,
+    hsl(230 90% 68%) 14%,
+    hsl(290 85% 66%) 17.5%,
+    hsl(360 85% 62%) 21%
   );
   filter: hue-rotate(var(--hue, 0deg));
-  animation: surge-sweep 9s ease-in-out infinite alternate;
+  animation: surge-sweep 7s ease-in-out infinite alternate;
   will-change: transform;
 }
 
+/* 横切る光の帯と、指の位置のハイライト */
 .surge-glare {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  mix-blend-mode: overlay;
-  background: radial-gradient(
-    circle at var(--mx, 30%) var(--my, 20%),
-    rgba(255, 255, 255, 0.7),
-    rgba(255, 255, 255, 0.15) 30%,
-    transparent 55%
-  );
+  mix-blend-mode: soft-light;
+  background:
+    linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 48%, rgba(255, 255, 255, 0.85) 52%, transparent 65%)
+      -150% 0 / 250% 100% no-repeat,
+    radial-gradient(circle at var(--mx, 30%) var(--my, 20%), rgba(255, 255, 255, 0.5), transparent 50%);
+  animation: surge-light 3.2s ease-in-out infinite;
 }
 
 .card.dim .surge-glare {
@@ -1043,6 +1046,19 @@ h3 {
     background-position:
       0 0,
       100% 100%;
+  }
+}
+@keyframes surge-light {
+  0% {
+    background-position:
+      -150% 0,
+      0 0;
+  }
+  60%,
+  100% {
+    background-position:
+      250% 0,
+      0 0;
   }
 }
 @keyframes surge-sweep {
