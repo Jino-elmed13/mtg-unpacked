@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { displayName, scryfallUrl } from '../../core/images'
+import { FINISH_LABEL } from '../../core/finish'
 import { formatUsd } from '../../core/prices'
 import type { Card, Finish } from '../../core/types'
 import { CardView } from './CardView'
@@ -32,7 +33,7 @@ export function CardModal({
             <p className="modal-price">
               参考価格
               {card.usd.n ? <span> 通常 {formatUsd(card.usd.n)}</span> : null}
-              {card.usd.f ? <span> {card.finishes.includes('surge') ? 'サージ' : 'フォイル'} {formatUsd(card.usd.f)}</span> : null}
+              {card.usd.f ? <span> {FINISH_LABEL[card.finishes.find((f) => f !== 'nonfoil') ?? 'foil']} {formatUsd(card.usd.f)}</span> : null}
             </p>
           )}
           {children}

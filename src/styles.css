@@ -148,7 +148,7 @@ h3 {
 
 .home-pack {
   display: grid;
-  grid-template-columns: 42% 1fr;
+  grid-template-columns: 40% 1fr;
   gap: 16px;
   align-items: center;
   padding: 16px;
@@ -528,11 +528,14 @@ h3 {
  * サージフォイル（エッジ＆スイープ）: 中央の絵柄はほぼそのままに、
  * カードの縁に虹が乗り、光の帯がときどき横切る。指の位置で色味とハイライトが変わる。
  */
-.finish-surge .foil-layer {
+.special-foil .foil-layer {
   overflow: hidden;
   opacity: 0.55;
   background: none;
   animation: none;
+}
+
+.finish-surge .foil-layer {
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 55%, #000 100%);
   mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 55%, #000 100%);
 }
@@ -554,6 +557,126 @@ h3 {
   filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
   animation: surge-sweep 7s ease-in-out infinite alternate;
   will-change: transform;
+}
+
+/* ギャラクシー・フォイル: 全面に星がまたたく */
+.finish-galaxy .foil-layer {
+  opacity: 0.7;
+}
+.finish-galaxy .foil-layer::before,
+.finish-galaxy .foil-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0 1.2px, transparent 2px) 0 0 / 37px 41px,
+    radial-gradient(circle at 70% 60%, #cfe8ff 0 1px, transparent 1.8px) 0 0 / 29px 23px,
+    radial-gradient(circle at 40% 80%, #ffe6ff 0 1.5px, transparent 2.4px) 0 0 / 53px 47px;
+  animation: galaxy-twinkle 2.4s ease-in-out infinite alternate;
+}
+.finish-galaxy .foil-layer::after {
+  background:
+    radial-gradient(circle at 60% 20%, #fff 0 1px, transparent 1.8px) 0 0 / 31px 37px,
+    radial-gradient(
+      ellipse at var(--mx, var(--tilt-x, 40%)) var(--my, var(--tilt-y, 40%)),
+      rgba(140, 120, 255, 0.45),
+      transparent 60%
+    );
+  animation-delay: -1.2s;
+  filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
+}
+
+/* フラクチャー・フォイル: 割れたガラスの破片ごとに色が変わる */
+.finish-fracture .foil-layer::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    conic-gradient(
+      from 20deg at 30% 35%,
+      hsl(0 90% 65%),
+      hsl(60 90% 60%),
+      hsl(140 80% 60%),
+      hsl(200 90% 65%),
+      hsl(280 85% 68%),
+      hsl(360 90% 65%)
+    ),
+    conic-gradient(from 200deg at 72% 65%, hsl(180 90% 62%), hsl(300 85% 66%), hsl(40 95% 62%), hsl(180 90% 62%));
+  background-blend-mode: difference;
+  -webkit-mask-image:
+    repeating-linear-gradient(32deg, #000 0 18px, transparent 18px 20px),
+    repeating-linear-gradient(-58deg, #000 0 26px, transparent 26px 28px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    repeating-linear-gradient(32deg, #000 0 18px, transparent 18px 20px),
+    repeating-linear-gradient(-58deg, #000 0 26px, transparent 26px 28px);
+  mask-composite: intersect;
+  filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
+  animation: surge-sweep 6s ease-in-out infinite alternate;
+}
+
+/* シルバースクロール・フォイル: 銀色の金属光沢 */
+.finish-silverscroll .foil-layer {
+  mix-blend-mode: overlay;
+  opacity: 0.75;
+}
+.finish-silverscroll .foil-layer::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: repeating-linear-gradient(100deg, #6d7480 0%, #f4f7fb 4%, #a9b0bb 8%, #ffffff 11%, #6d7480 15%);
+  animation: surge-sweep 5s ease-in-out infinite alternate;
+}
+
+/* ファセット・フォイル: 宝石のカット面のようなプリズム */
+.finish-facet .foil-layer {
+  opacity: 0.4;
+}
+.finish-facet .foil-layer::before {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.35) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.35) 75%) 0 0 / 22px 22px,
+    linear-gradient(
+      120deg,
+      hsl(0 80% 60% / 0.5),
+      hsl(60 80% 60% / 0.5),
+      hsl(150 80% 60% / 0.5),
+      hsl(220 80% 65% / 0.5),
+      hsl(300 80% 65% / 0.5),
+      hsl(360 80% 60% / 0.5)
+    );
+  filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
+  animation: surge-sweep 5s ease-in-out infinite alternate;
+}
+
+/* シンギュラリティ・フォイル: 中心へ吸い込まれる虹の渦 */
+.finish-singularity .foil-layer {
+  opacity: 0.7;
+}
+.finish-singularity .foil-layer::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(circle, transparent 0 8%, rgba(0, 0, 0, 0.35) 9%, transparent 22%),
+    repeating-conic-gradient(
+      hsl(0 90% 62%) 0deg,
+      hsl(60 95% 60%) 20deg,
+      hsl(140 85% 58%) 40deg,
+      hsl(210 90% 66%) 60deg,
+      hsl(290 90% 66%) 80deg,
+      hsl(360 90% 62%) 100deg
+    );
+  filter: hue-rotate(var(--hue, var(--tilt-hue, 0deg)));
+  animation: singularity-spin 6s linear infinite;
+}
+.finish-singularity,
+.finish-facet {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.6),
+    0 0 22px 4px rgba(200, 160, 255, 0.55);
 }
 
 /* 横切る光の帯と、指の位置のハイライト */
@@ -1067,6 +1190,19 @@ h3 {
     background-position:
       250% 0,
       0 0;
+  }
+}
+@keyframes galaxy-twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes singularity-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 @keyframes surge-sweep {
@@ -1878,4 +2014,95 @@ h3 {
   to {
     opacity: 0.7;
   }
+}
+
+/* ホームのパック選択 */
+.pack-picker {
+  margin: 0 -16px 14px;
+}
+.picker-title {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 0 16px 8px;
+}
+.picker-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 16px 10px;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+.picker-row::-webkit-scrollbar {
+  display: none;
+}
+.picker-item {
+  flex: 0 0 104px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.picker-item.on {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+  transform: translateY(-2px);
+}
+.picker-art {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.picker-art img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+.picker-fallback {
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+.picker-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  min-height: 2.5em;
+  display: flex;
+  align-items: center;
+}
+.picker-meta {
+  font-size: 0.65rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.home-pack-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-pack-actions .btn {
+  margin: 0;
+}
+.home-pack-sub {
+  font-size: 0.75rem;
+  margin: 4px 0 0;
 }

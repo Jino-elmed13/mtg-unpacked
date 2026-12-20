@@ -90,3 +90,7 @@ export function classifyFin(c: ScryfallLike): FinTreatment | null {
   }
   return null
 }
+
+/** データ取得スクリプト用 */
+export const sources = ['fin', 'fic', 'fca', 'tfin']
+export const classify = classifyFin

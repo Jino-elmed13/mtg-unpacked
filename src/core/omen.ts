@@ -1,13 +1,14 @@
+import { isSpecialFoil } from './finish'
 import type { Pull } from './types'
 
 /**
  * めくる前のカード裏面の光（予兆）。
- * gold = レア、orange = 神話レア、rainbow = サージフォイル・チョコボ。
+ * gold = レア、orange = 神話レア、rainbow = 特殊フォイル（サージ・ギャラクシーなど）・チョコボ。
  */
 export type Omen = 'none' | 'gold' | 'orange' | 'rainbow'
 
 export function omenOf(p: Pull): Omen {
-  if (p.finish === 'surge' || p.card.treatment === 'chocobo') return 'rainbow'
+  if (isSpecialFoil(p.finish) || p.card.treatment === 'chocobo') return 'rainbow'
   if (p.card.rarity === 'mythic') return 'orange'
   if (p.card.rarity === 'rare') return 'gold'
   return 'none'

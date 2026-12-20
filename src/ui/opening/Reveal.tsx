@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { FINISH_LABEL } from '../../core/finish'
 import { hitTier, type HitTier } from '../../core/generator'
 import { displayName } from '../../core/images'
 import type { CardPlan } from '../../core/omen'
@@ -9,7 +10,6 @@ import { CardBack, CardView } from '../components/CardView'
 import { countDuration, useCountUp } from '../components/CountUp'
 import type { RevealInfo } from './celebrate'
 
-const FINISH_LABEL = { nonfoil: '', foil: 'フォイル', surge: 'サージフォイル' } as const
 const TIER_LABEL: Record<HitTier, string> = { normal: '', rare: 'RARE', mythic: 'MYTHIC', jackpot: 'JACKPOT!!' }
 
 /** めくるアニメーションの長さ。大当たりはスローモーションにする */
@@ -335,7 +335,7 @@ function Caption({
         {surprise && <span className="badge badge-surprise">SURPRISE!</span>}
         {TIER_LABEL[tier] && <span className={`badge badge-${tier}`}>{TIER_LABEL[tier]}</span>}
         {isNew && <span className="badge badge-new">NEW</span>}
-        {FINISH_LABEL[pull.finish] && <span className="badge">{FINISH_LABEL[pull.finish]}</span>}
+        {pull.finish !== 'nonfoil' && <span className="badge">{FINISH_LABEL[pull.finish]}</span>}
       </div>
       <div className="reveal-name">{displayName(pull.card, lang)}</div>
       <div className="muted">{pull.label ?? pull.slotName}</div>

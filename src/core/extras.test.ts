@@ -95,6 +95,14 @@ describe('殿堂と実績', () => {
     for (let i = 1; i < hof.length; i++) expect(hof[i - 1].usd).toBeGreaterThanOrEqual(hof[i].usd)
   })
 
+  it('殿堂はパックごとに上限まで残し、ほかのパックの記録を押し出さない', () => {
+    let hof = mergeHof([], openPack(pack, pools, seededRng(1)), 1, 'a')
+    const cheap = hof.filter((h) => h.pack === 'a').length
+    for (let i = 2; i < 30; i++) hof = mergeHof(hof, openPack(pack, pools, seededRng(i)), i, 'b')
+    expect(hof.filter((h) => h.pack === 'a').length).toBe(cheap)
+    expect(hof.filter((h) => h.pack === 'b').length).toBe(HOF_SIZE)
+  })
+
   it('所持状況から実績を判定する', () => {
     const data = emptyData()
     expect(evaluate({ set: fin, data })).toEqual([])

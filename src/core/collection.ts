@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { FINISHES } from './finish'
 import { pullValue } from './prices'
 import type { Finish, Pull } from './types'
 
@@ -14,6 +15,8 @@ export interface HofEntry {
   usd: number
   /** 引いた日時（epoch ms） */
   at: number
+  /** 開けたパックの ID（殿堂はパックごとに HOF_SIZE 件まで残す。古いデータにはない） */
+  pack?: string
 }
 
 export interface CollectionData {
@@ -77,12 +80,15 @@ function commit(next: CollectionData) {
   listeners.forEach((l) => l())
 }
 
-/** 殿堂に今回の当たりを入れ、価格の高い順に HOF_SIZE 件まで残す */
-export function mergeHof(hof: HofEntry[], pulls: Pull[], at: number): HofEntry[] {
-  const added = pulls
-    .map((p) => ({ cardId: p.card.id, finish: p.finish, usd: pullValue(p), at }))
+const byValue = (a: HofEntry, b: HofEntry) => b.usd - a.usd || a.at - b.at
+
+/** 殿堂に今回の当たりを入れ、そのパックの中で価格の高い順に HOF_SIZE 件まで残す（ほかのパックの記録はそのまま） */
+export function mergeHof(hof: HofEntry[], pulls: Pull[], at: number, pack?: string): HofEntry[] {
+  const added: HofEntry[] = pulls
+    .map((p) => ({ cardId: p.card.id, finish: p.finish, usd: pullValue(p), at, pack }))
     .filter((h) => h.usd > 0)
-  return [...hof, ...added].sort((a, b) => b.usd - a.usd || a.at - b.at).slice(0, HOF_SIZE)
+  const same = [...hof.filter((h) => h.pack === pack), ...added].sort(byValue).slice(0, HOF_SIZE)
+  return [...hof.filter((h) => h.pack !== pack), ...same].sort(byValue)
 }
 
 export const collection = {
@@ -93,7 +99,7 @@ export const collection = {
   },
   /** そのカードをどの仕上げでも1枚以上持っているか */
   hasCard(cardId: string, data: CollectionData = state) {
-    return (['nonfoil', 'foil', 'surge'] as Finish[]).some((f) => (data.owned[ownedKey(cardId, f)] ?? 0) > 0)
+    return FINISHES.some((f) => (data.owned[ownedKey(cardId, f)] ?? 0) > 0)
   },
   count(cardId: string, finish: Finish, data: CollectionData = state) {
     return data.owned[ownedKey(cardId, finish)] ?? 0
@@ -115,7 +121,7 @@ export const collection = {
       owned,
       packsOpened: { ...state.packsOpened, [packId]: (state.packsOpened[packId] ?? 0) + 1 },
       bestPack: { ...state.bestPack, [packId]: Math.max(best, value) },
-      hof: mergeHof(state.hof ?? [], pulls, now),
+      hof: mergeHof(state.hof ?? [], pulls, now, packId),
     })
     return { fresh, before, after: state }
   },

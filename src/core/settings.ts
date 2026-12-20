@@ -11,6 +11,8 @@ export interface Settings {
   sound: boolean
   /** 端末の傾きでフォイルの光を動かす */
   tilt: boolean
+  /** ホームで最後に選んだパック（"<セット>/<パック>"） */
+  lastPack?: string
 }
 
 const defaults: Settings = { lang: 'ja', vibrate: true, sound: true, tilt: false }

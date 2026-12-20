@@ -27,6 +27,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
+        // セットのカードデータを同梱しているので JS が大きい。既定の 2 MiB を超えてもオフライン用に保存する
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
             // カード画像は一度見たら端末にキャッシュする
