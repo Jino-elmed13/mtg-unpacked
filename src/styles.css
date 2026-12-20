@@ -623,6 +623,10 @@ h3 {
   position: absolute;
   inset: 0;
   touch-action: none;
+  /* iOS の長押しメニュー（画像の保存など）で操作が中断されないようにする */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: pointer;
   transition: transform 0.26s ease-out;
   perspective: 1200px;

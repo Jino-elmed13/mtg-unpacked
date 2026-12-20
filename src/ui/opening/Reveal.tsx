@@ -30,10 +30,14 @@ interface Gesture {
   h: number
   moved: boolean
   timer: number
+}
+
+/** 長押しの溜め。指の動き（Gesture）とは別に持ち、どの経路でも必ず止められるようにする */
+interface Charge {
   raf: number
-  chargeStart: number
-  charge: number
-  sound: ReturnType<typeof sfx.charge> | null
+  start: number
+  level: number
+  sound: ReturnType<typeof sfx.charge>
 }
 
 export function Reveal({
@@ -64,20 +68,30 @@ export function Reveal({
   const [drag, setDrag] = useState({ x: 0, y: 0 })
   const [leaving, setLeaving] = useState<null | number>(null)
   const g = useRef<Gesture | null>(null)
+  const chargeRef = useRef<Charge | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const timers = useRef<number[]>([])
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms))
 
+  // 長押ししたままアプリを切り替えた・画面を消したときも溜めを止める
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') cancelRef.current()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onHide)
+    }
+  }, [])
+
   useEffect(
     () => () => {
       timers.current.forEach(clearTimeout)
-      const s = g.current
-      if (s) {
-        clearTimeout(s.timer)
-        cancelAnimationFrame(s.raf)
-        s.sound?.stop()
-      }
+      if (g.current) clearTimeout(g.current.timer)
+      stopCharge()
     },
     [],
   )
@@ -104,35 +118,35 @@ export function Reveal({
   }
 
   const startCharge = () => {
-    const s = g.current
-    if (!s) return
+    if (!g.current || chargeRef.current) return
     setMode('charging')
-    s.chargeStart = performance.now()
-    s.sound = sfx.charge()
+    const c: Charge = { raf: 0, start: performance.now(), level: 0, sound: sfx.charge() }
+    chargeRef.current = c
     const step = (t: number) => {
-      const v = Math.min(1, (t - s.chargeStart) / CHARGE_FULL)
-      s.charge = v
-      setCharge(v)
-      s.sound?.level(v)
-      s.raf = requestAnimationFrame(step)
+      if (chargeRef.current !== c) return
+      c.level = Math.min(1, (t - c.start) / CHARGE_FULL)
+      setCharge(c.level)
+      c.sound.level(c.level)
+      c.raf = requestAnimationFrame(step)
     }
-    s.raf = requestAnimationFrame(step)
+    c.raf = requestAnimationFrame(step)
   }
 
-  const endCharge = () => {
-    const s = g.current
-    if (!s) return 0
-    cancelAnimationFrame(s.raf)
-    s.sound?.stop()
-    s.sound = null
-    return s.charge
+  /** 溜めを止めて、溜まった量（0〜1）を返す */
+  function stopCharge(): number {
+    const c = chargeRef.current
+    if (!c) return 0
+    chargeRef.current = null
+    cancelAnimationFrame(c.raf)
+    c.sound.stop()
+    return c.level
   }
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (leaving !== null || mode === 'flipping') return
     e.currentTarget.setPointerCapture(e.pointerId)
     const r = e.currentTarget.getBoundingClientRect()
-    g.current = { x: e.clientX, y: e.clientY, h: r.height, moved: false, timer: 0, raf: 0, chargeStart: 0, charge: 0, sound: null }
+    g.current = { x: e.clientX, y: e.clientY, h: r.height, moved: false, timer: 0 }
     if (mode === 'idle') g.current.timer = window.setTimeout(startCharge, CHARGE_DELAY)
   }
 
@@ -169,8 +183,9 @@ export function Reveal({
     const dx = e.clientX - s.x
     const dy = e.clientY - s.y
 
-    if (mode === 'charging') {
-      flip(endCharge())
+    // 溜めが始まった直後で画面がまだ切り替わっていなくても、溜めの有無で判断する
+    if (mode === 'charging' || chargeRef.current) {
+      flip(stopCharge())
     } else if (mode === 'squeeze') {
       if (squeeze >= SQUEEZE_DONE) finishSqueeze()
       else {
@@ -197,10 +212,9 @@ export function Reveal({
   const cancel = () => {
     const s = g.current
     g.current = null
-    if (!s) return
-    clearTimeout(s.timer)
-    if (mode === 'charging') {
-      endCharge()
+    if (s) clearTimeout(s.timer)
+    if (mode === 'charging' || chargeRef.current) {
+      stopCharge()
       setCharge(0)
       setMode('idle')
     } else if (mode === 'squeeze') {
@@ -210,6 +224,11 @@ export function Reveal({
     }
     setDrag({ x: 0, y: 0 })
   }
+
+  const cancelRef = useRef(cancel)
+  useEffect(() => {
+    cancelRef.current = cancel
+  })
 
   const transform =
     leaving !== null

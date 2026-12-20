@@ -204,8 +204,10 @@ export const sfx = {
     f.connect(g).connect(a.out)
     osc.start(t)
     osc2.start(t)
+    let stopped = false
     return {
       level(v) {
+        if (stopped) return
         const now = a.ac.currentTime
         osc.frequency.setTargetAtTime(110 + v * 330, now, 0.05)
         osc2.frequency.setTargetAtTime((110 + v * 330) * 1.5, now, 0.05)
@@ -213,6 +215,8 @@ export const sfx = {
         g.gain.setTargetAtTime(0.07 + v * 0.06, now, 0.05)
       },
       stop() {
+        if (stopped) return
+        stopped = true
         const now = a.ac.currentTime
         g.gain.cancelScheduledValues(now)
         g.gain.setTargetAtTime(0.0001, now, 0.03)
