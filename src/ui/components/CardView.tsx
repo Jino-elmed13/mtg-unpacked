@@ -29,8 +29,11 @@ export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (finish === 'nonfoil') return
     const r = e.currentTarget.getBoundingClientRect()
-    e.currentTarget.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`)
-    e.currentTarget.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`)
+    const x = (e.clientX - r.left) / r.width
+    const y = (e.clientY - r.top) / r.height
+    e.currentTarget.style.setProperty('--mx', `${x * 100}%`)
+    e.currentTarget.style.setProperty('--my', `${y * 100}%`)
+    e.currentTarget.style.setProperty('--hue', `${(x - 0.5) * 120 + (y - 0.5) * 60}deg`)
   }
 
   return (
@@ -66,6 +69,7 @@ export function CardView({ card, finish = 'nonfoil', lang, size, back, dim, lazy
         />
       )}
       {finish !== 'nonfoil' && <div className="foil-layer" aria-hidden />}
+      {finish === 'surge' && <div className="surge-glare" aria-hidden />}
     </div>
   )
 }
